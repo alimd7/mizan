@@ -2,9 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>ميزان</title>
-<meta name="description" content="ميزان: سجّل مصروفاتك بالريال وشاهدها بالدينار والدولار. بياناتك تبقى على جهازك.">
+<meta name="description" content="ميزان: مصروفاتك بالريال والدينار والدولار، وبياناتك على جهازك.">
 <meta name="theme-color" content="#00a86b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -16,73 +16,42 @@
 <body>
 
 <section class="view" id="v-home">
-  <div class="band">
-    <div class="top"><h1>ميزان</h1><a class="icon" href="#settings" aria-label="الإعدادات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></a></div>
-    <div class="hero" id="hero"><small>جارٍ التحميل…</small></div>
-  </div>
-  <div class="wrap">
-    <div id="notes"></div>
-    <h2>سجّل مصروفًا</h2>
-    <div id="itemchips"></div>
-    <div class="acts">
-      <button class="btn sec" data-act="inc">دخل</button>
-      <button class="btn sec" data-act="xchg">تصريف</button>
-      <button class="btn sec" data-act="price">سعر سلعة</button>
-      <button class="btn sec" data-act="backup">نسخة احتياطية وتصدير</button>
-    </div>
-    <h2>آخر العمليات</h2>
-    <div id="recent"></div>
-  </div>
-</section>
-
-<section class="view" id="v-daily" hidden>
-  <div class="top"><h1>المصروف اليومي</h1></div>
-  <div class="wrap" id="daily"></div>
+  <button class="topline" id="topline" aria-label="المال"></button>
+  <div class="wrap" id="home"></div>
 </section>
 
 <section class="view" id="v-prices" hidden>
-  <div class="top"><h1>أسعار الأشياء</h1></div>
-  <div class="wrap">
-    <div class="acts">
-      <label class="btn">صوّر السعر<input type="file" accept="image/*" capture="environment" id="camIn" hidden></label>
-      <label class="btn sec">من الصور<input type="file" accept="image/*" id="galIn" hidden></label>
-      <button class="btn sec" data-act="price">اكتب السعر</button>
-    </div>
-    <div id="pending"></div>
-    <input type="search" id="psearch" placeholder="ابحث عن سلعة" aria-label="ابحث عن سلعة">
-    <div id="plist"></div>
-  </div>
+  <div class="wrap" id="prices"></div>
 </section>
 
-<section class="view" id="v-plans" hidden>
-  <div class="top"><h1>الخطط التقديرية</h1></div>
-  <div class="wrap">
-    <p class="mut" style="margin:0">احسب قبل أن تصرف: دخل معيّن، ومصروف يومي، ومشتريات، وفواتير. فترى المجموع، وهل يكفيه الدخل والميزانية، وكم يتبقى.</p>
-    <div class="acts">
-      <button class="btn" data-act="plan">خطة جديدة</button>
-      <button class="btn sec" data-act="planavg">من متوسط ما صرفته</button>
-    </div>
-    <div id="plans"></div>
-  </div>
+<section class="view" id="v-plan" hidden>
+  <div class="wrap" id="plan"></div>
 </section>
 
 <section class="view" id="v-reports" hidden>
-  <div class="top"><h1>التقارير</h1></div>
   <div class="wrap" id="reports"></div>
 </section>
 
 <section class="view" id="v-settings" hidden>
-  <div class="top"><h1>الإعدادات</h1><a class="icon" href="#home" aria-label="رجوع"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></a></div>
   <div class="wrap" id="settings"></div>
 </section>
 
-<button class="fab" id="fab" aria-label="إضافة">+</button>
+<div class="entry" id="entry" hidden>
+  <div class="sugg" id="sugg"></div>
+  <div class="ebar">
+    <label class="eico" id="ecam" hidden aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" accept="image/*" capture="environment" id="camIn" hidden></label>
+    <button type="button" class="eico" id="emic" hidden aria-label="تسجيل صوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input type="text" id="ein" autocomplete="off" enterkeyhint="send" aria-label="إدخال">
+    <button type="button" class="eico send" id="esend" aria-label="إضافة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+  </div>
+</div>
+
 <nav class="tabs" aria-label="الأقسام">
   <a href="#home" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>الرئيسية</a>
-  <a href="#daily" data-v="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>اليومي</a>
   <a href="#prices" data-v="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>الأسعار</a>
-  <a href="#plans" data-v="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>الخطط</a>
+  <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>التخطيط</a>
   <a href="#reports" data-v="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>التقارير</a>
+  <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>الإعدادات</a>
 </nav>
 
 <dialog id="dlg"><form class="sh" id="dform" novalidate><header><h3 id="dtitle"></h3><button type="button" class="icon" id="dclose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="dbody"></div><div id="dmsg" class="note" hidden role="alert"></div><footer id="dfoot"></footer></form></dialog>
