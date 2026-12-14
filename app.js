@@ -222,7 +222,7 @@ function savNow() {
 }
 
 /* ================= UI plumbing ================= */
-let view = 'home', RP = {mode: 'm', d: today(), from: addDays(today(), -29), to: today()}, NEWCAP = null, PLAN = {mode: 'r', inc: 0, lines: [], name: ''};
+let view = 'home', RP = {mode: 'm', d: today(), from: addDays(today(), -29), to: today()}, NEWCAP = null, PLAN = {mode: 'r', inc: null, incs: [], lines: [], name: ''};
 const dlg = $('#dlg'); let onSave = null, onDel = null, saving = false;
 function toast(msg, undo) {
   if (dlg.open && !undo) { const m = $('#dmsg'); m.textContent = msg; m.hidden = false; return; }
@@ -318,6 +318,8 @@ function sugg() {
   if (isFinite(p.n)) {
     const id = findItem(p.name); const pref = id ? S.items[id].up : (view === 'prices' ? LSget('up:price') : null);
     h = unitChips(p.n, pref || 'k').map((c, i) => `<button type="button" class="${i ? '' : 'def'}" data-ev="${c.v}">${esc(c.l)}</button>`).join('');
+  } else if (p.name && view === 'plan' && lastPrice(p.name) > 0) {
+    h = `<button type="button" class="def" data-ev="${lastPrice(p.name)}">${esc(fR(lastPrice(p.name)))}</button>` + matchNames(p.name, ALL_NAMES()).filter(x => x !== p.name).map(x => `<button type="button" data-en="${esc(x)}">${esc(x)}</button>`).join('');
   } else if (p.name) h = matchNames(p.name, ALL_NAMES()).filter(x => x !== p.name).map(x => `<button type="button" data-en="${esc(x)}">${esc(x)}</button>`).join('');
   box.innerHTML = h;
 }
@@ -626,18 +628,38 @@ function monthlyItems() {
   const M = money(); if (M.otherRate > 0) out.push({n: 'غير مفصّل', r: M.otherRate * 30});
   return out;
 }
+function incRows(P) {
+  return (P.incs || []).map((l, i) => `<div class="pl"><span>${esc(l.n)}</span><button type="button" class="btn sec" data-pxi="${i}" style="min-height:40px">＋ ${esc(l.cur && l.cur !== 'IRR' ? (l.cur === 'BHD' ? fB(l.a) : fU(l.a)) + (l.r > 0 ? ' · ' + fR(l.r) : '') : fR(l.r))}</button><button type="button" class="icon" data-pxr="${i}" aria-label="حذف">✕</button></div>`).join('')
+    + `<div class="acts"><button type="button" class="btn ghost" data-act="pxinc">＋ دخل إضافي</button></div>`;
+}
+function pIncSheet(i) {
+  const l = i != null ? PLAN.incs[i] : {n: '', a: '', cur: 'IRR'};
+  sheet('دخل إضافي', `${acH('n', l.n, 'المصدر', 'names')}${amtCurH('amt', l.a, l.cur, 'المبلغ', 'm')}`, fd => {
+    const {a, cur} = readAmtCur(fd, 'amt'); if (!(a > 0)) return false;
+    const o = {n: (fd.get('n') || '').trim() || 'دخل', a, cur, r: toR(a, cur, today())};
+    PLAN.incs ||= []; if (i != null) PLAN.incs[i] = o; else PLAN.incs.push(o); schedule(); return true;
+  });
+}
+// latest known price of a name: recorded prices or the last real expense
+function lastPrice(name) {
+  const id = findItem(name); let best = null;
+  for (const p of Object.values(S.prices)) if (!p.pending && p.price > 0 && (id ? p.item === id : norm(p.name) === norm(name))) if (!best || p.date > best.date || (p.date === best.date && (p.ts || 0) > best.ts)) best = {date: p.date, ts: p.ts || 0, r: p.price};
+  if (id) for (const e of D.real[id] || []) if (!best || e.date > best.date) best = {date: e.date, ts: e.ts || 0, r: e.r};
+  return best?.r || 0;
+}
 function rPlan() {
   const M = money(), P = PLAN, sum = P.lines.reduce((s, l) => s + l.r, 0);
   let h = `<div class="ph"></div>${togH('pmode', [['r', 'من الواقع'], ['v', 'افتراضي']], P.mode).replace('class="tog"', 'class="tog" id="pmodew"')}`;
   if (P.mode === 'r') {
-    const avail = M.remain - M.proj, after = avail - sum;
-    h += `<div class="list" style="margin-top:10px"><div class="row"><span>معي</span><span class="r">${esc(fR(M.remain))}</span></div><div class="row"><span>المتوقع حتى المرتب</span><span class="r">${esc(fR(M.proj))}</span></div>`;
-    h += P.lines.map((l, i) => `<div class="pl"><span>${esc(l.n)}</span><span>${esc(fR(l.r))}</span><button type="button" class="icon" data-pl="${i}" aria-label="حذف">✕</button></div>`).join('') + '</div>';
+    const xi = (P.incs || []).reduce((s, l) => s + l.r, 0), avail = M.remain - M.proj + xi, after = avail - sum;
+    h += `<div class="list" style="margin-top:10px"><div class="row"><span>معي</span><span class="r">${esc(fR(M.remain))}</span></div><div class="row"><span>المتوقع حتى المرتب</span><span class="r">${esc(fR(M.proj))}</span></div>` + incRows(P);
+    h += P.lines.map((l, i) => `<div class="pl"><span>${esc(l.n)}</span><button type="button" class="btn sec" data-ple="${i}" style="min-height:40px">${esc(fR(l.r))}</button><button type="button" class="icon" data-pl="${i}" aria-label="حذف">✕</button></div>`).join('') + '</div>';
     h += `<div class="res ${after < 0 ? 'bad' : ''}"><small>${after < 0 ? 'العجز' : 'يتبقى'}</small><div class="big" style="font-size:30px">${esc(fR(Math.abs(after)))}</div><small>${HASRATE() ? esc(fB(bhd(Math.abs(after))) + ' · ' + fU(usd(Math.abs(after)))) : ''}${after < 0 && M.savR.r > 0 ? ' · المدخرات ' + esc(fR(M.savR.r)) + (M.savR.r >= -after ? ' تكفي' : ' لا تكفي') : ''}</small></div>`;
   } else {
-    const after = (P.inc || 0) - sum;
-    h += `<div class="pl" style="margin-top:10px"><span>الدخل</span><button type="button" class="btn sec" data-act="pinc" style="min-height:40px">${P.inc ? esc(fR(P.inc)) : '＋'}</button><span></span></div>`;
-    h += P.lines.map((l, i) => `<div class="pl"><span>${esc(l.n)}</span><span>${esc(fR(l.r))}</span><button type="button" class="icon" data-pl="${i}" aria-label="حذف">✕</button></div>`).join('');
+    if (P.inc == null) P.inc = CFG().salary || 0;
+    const after = (P.inc || 0) + (P.incs || []).reduce((s, l) => s + l.r, 0) - sum;
+    h += `<div class="pl" style="margin-top:10px"><span>المرتب</span><button type="button" class="btn sec" data-act="pinc" style="min-height:40px">${P.inc ? esc(fR(P.inc)) : '＋'}</button><span></span></div>` + incRows(P);
+    h += P.lines.map((l, i) => `<div class="pl"><span>${esc(l.n)}</span><button type="button" class="btn sec" data-ple="${i}" style="min-height:40px">${esc(fR(l.r))}</button><button type="button" class="icon" data-pl="${i}" aria-label="حذف">✕</button></div>`).join('');
     h += `<div class="acts"><button type="button" class="btn sec" data-act="pmonthly">مصروفاتي الشهرية</button></div>`;
     h += `<div class="res ${after < 0 ? 'bad' : ''}"><small>المجموع ${esc(fR(sum))} · ${after < 0 ? 'العجز' : 'يتبقى'}</small><div class="big" style="font-size:30px">${esc(fR(Math.abs(after)))}</div><small>${HASRATE() ? esc(fB(bhd(Math.abs(after))) + ' · ' + fU(usd(Math.abs(after)))) : ''}</small></div>`;
   }
@@ -714,6 +736,7 @@ function rSettings() {
    <h2>النسخ الاحتياطي</h2><p class="mut">${META.lastBackup ? esc(ago(ymd(new Date(META.lastBackup)))) : '—'}${FOLDER ? ' · ' + esc(FOLDER.name) : ''}</p>
    <div class="acts"><button class="btn" data-act="backup">نسخة احتياطية</button><button class="btn sec" data-act="restore">استعادة</button>${'showDirectoryPicker' in window ? '<button class="btn sec" data-act="pickdir">مجلد النسخ</button>' : ''}<button class="btn sec" data-act="xlsx">Excel</button></div>
    <label class="f" for="srem">التذكير كل (يوم)</label><input type="text" inputmode="numeric" id="srem" value="${esc(c.remind || 7)}">
+   <h2>البداية من جديد</h2><div class="acts"><button class="btn sec" data-act="restart">أسئلة البداية</button><button class="btn pink" data-act="reset">حذف كل البيانات</button></div>
    ${INSTALL ? '<div class="acts"><button class="btn" data-act="install">تثبيت</button></div>' : ''}`;
 }
 function rateSheet(id) {
@@ -725,7 +748,12 @@ function rateSheet(id) {
 function salSheet() {
   const c = CFG();
   sheet('المرتب', `${amtH('amt', c.salary || '', 'المبلغ', 'm')}<label class="f" for="f-day">اليوم من الشهر الهجري</label><input type="text" inputmode="numeric" id="f-day" name="day" value="${esc(c.sday || '')}">`,
-    fd => { const a = readAmt(fd, 'amt'), d = parseInt(normDigits(fd.get('day')), 10); return setCfg({salary: a > 0 ? a : 0, sday: d >= 1 && d <= 30 ? d : c.sday}); });
+    async fd => { const a = readAmt(fd, 'amt'), d = parseInt(normDigits(fd.get('day')), 10); await setCfg({salary: a > 0 ? a : 0, sday: d >= 1 && d <= 30 ? d : c.sday}); if (a > 0) await fixSalaryTx(a); return true; });
+}
+// the salary already recorded for the current month follows the salary setting
+async function fixSalaryTx(a) {
+  const cy = cycle();
+  for (const [id, x] of Object.entries(S.tx)) if (x.kind === 'i' && x.fixed && x.date >= addDays(cy.s, -7) && (x.amt !== a || x.cur !== 'IRR')) await put('tx', id, {...x, amt: a, cur: 'IRR'});
 }
 function savSheet() {
   const sv = savNow();
@@ -821,16 +849,20 @@ function act(a) {
       const hasBal = !!$('#f-o-bal')?.value, ts = Date.now();
       await setCfg({onb: true, v: 2, sday: day >= 1 && day <= 30 ? day : 1, salary: sal > 0 ? sal : 0});
       // this month's salary is already inside the balance: record it as received, before the balance check
+      if (sal > 0 && !salaryPending()) await fixSalaryTx(sal);
       if (sal > 0 && salaryPending()) await put('tx', uid(), {kind: 'i', fixed: true, amt: sal, cur: 'IRR', date: cycle().s, ts: ts - 1});
       if (hasBal) await put('chk', uid(), {date: today(), ts, r: bal || 0});
     },
+    restart: () => { setCfg({onb: false}); location.hash = '#home'; },
+    reset: () => sheet('حذف كل البيانات', `<p>تُحذف كل المصروفات والأسعار والإعدادات من هذا الجهاز، ولا يمكن التراجع.</p><div class="acts"><button type="button" class="btn sec" data-act="backup">نسخة احتياطية أولًا</button></div>`, async () => { for (const st of ['docs', 'photos', 'meta']) await IDB.clear(st); location.hash = ''; location.reload(); return true; }, null, 'حذف نهائي'),
     salary: () => incSheet(null, {fixed: true, amt: CFG().salary, cur: 'IRR'}), cash: cashSheet, draw: () => incSheet(null, {kind: 's', cur: 'BHD'}), inc: () => incSheet(), gaps: gapsSheet,
     rate: () => rateSheet(), salset: salSheet, savset: savSheet, backup: backupSheet, restore: () => $('#restoreIn').click(), pickdir: pickDir, xlsx: exportX,
     install: async () => { if (!INSTALL) return; INSTALL.prompt(); await INSTALL.userChoice.catch(() => {}); INSTALL = null; schedule(); },
-    pinc: () => sheet('الدخل', amtH('amt', PLAN.inc || '', 'المبلغ', 'm'), fd => { PLAN.inc = readAmt(fd, 'amt') || 0; schedule(); return true; }),
+    pinc: () => sheet('المرتب', amtH('amt', PLAN.inc || '', 'المبلغ', 'm'), fd => { PLAN.inc = readAmt(fd, 'amt') || 0; schedule(); return true; }),
+    pxinc: () => pIncSheet(),
     pmonthly: () => { PLAN.lines.push(...monthlyItems()); schedule(); },
-    pclear: () => { PLAN = {mode: PLAN.mode, inc: 0, lines: [], name: ''}; schedule(); },
-    psave: () => sheet('حفظ الخطة', `<label class="f" for="f-n">الاسم</label><input type="text" id="f-n" name="name" value="${esc(PLAN.name)}">`, fd => { const n = (fd.get('name') || '').trim(); if (!n) return false; PLAN.name = n; const ex = Object.entries(S.plans).find(([, p]) => p.name === n); return put('plans', ex?.[0] || uid(), {name: n, mode: PLAN.mode, inc: PLAN.inc, lines: PLAN.lines, ts: Date.now()}); }),
+    pclear: () => { PLAN = {mode: PLAN.mode, inc: null, incs: [], lines: [], name: ''}; schedule(); },
+    psave: () => sheet('حفظ الخطة', `<label class="f" for="f-n">الاسم</label><input type="text" id="f-n" name="name" value="${esc(PLAN.name)}">`, fd => { const n = (fd.get('name') || '').trim(); if (!n) return false; PLAN.name = n; const ex = Object.entries(S.plans).find(([, p]) => p.name === n); return put('plans', ex?.[0] || uid(), {name: n, mode: PLAN.mode, inc: PLAN.inc, incs: PLAN.incs || [], lines: PLAN.lines, ts: Date.now()}); }),
   })[a]?.();
 }
 // the onboarding amount fields live outside the dialog: wire their chips too
@@ -841,7 +873,7 @@ document.addEventListener('click', e => {
   const u = e.target.closest('[data-u]'); if (u && !dlg.contains(u)) { const w = u.closest('[data-amt]'); w.querySelector('input[type=hidden]').value = u.dataset.u; amtRefresh(w); return; }
   const bk = e.target.closest('[data-bk]'); if (bk) return doBackup(bk.dataset.bk);
   const tg = e.target.closest('#pmodew [data-tog]'); if (tg) { PLAN.mode = tg.dataset.tog; return schedule(); }
-  const t = e.target.closest('[data-act],[data-cap],[data-due],[data-ent],[data-pkey],[data-price],[data-plan],[data-pl],[data-cat],[data-rate],[data-rm],[data-rmode],[data-hoff]'); if (!t) return;
+  const t = e.target.closest('[data-act],[data-cap],[data-due],[data-ent],[data-pkey],[data-price],[data-plan],[data-pl],[data-ple],[data-pxi],[data-pxr],[data-cat],[data-rate],[data-rm],[data-rmode],[data-hoff]'); if (!t) return;
   const d = t.dataset;
   if (d.act != null) return act(d.act);
   if (d.cap) return itemSheet(d.cap);
@@ -849,7 +881,10 @@ document.addEventListener('click', e => {
   if (d.ent) return entrySheet(d.ent);
   if (d.pkey) return histSheet(d.pkey);
   if (d.price) return priceSheet(d.price);
-  if (d.plan) { const p = S.plans[d.plan]; PLAN = {mode: p.mode || 'v', inc: p.inc || 0, lines: [...p.lines], name: p.name}; return schedule(); }
+  if (d.plan) { const p = S.plans[d.plan]; PLAN = {mode: p.mode || 'v', inc: p.inc ?? null, incs: [...(p.incs || [])], lines: [...p.lines], name: p.name}; return schedule(); }
+  if (d.ple != null) { const l = PLAN.lines[+d.ple]; return sheet(l.n, amtH('amt', l.r, 'المبلغ', l.r >= 1e6 ? 'm' : 'k'), fd => { const a = readAmt(fd, 'amt'); if (!(a > 0)) return false; l.r = a; schedule(); return true; }); }
+  if (d.pxi != null) return pIncSheet(+d.pxi);
+  if (d.pxr != null) { PLAN.incs.splice(+d.pxr, 1); return schedule(); }
   if (d.pl != null) { PLAN.lines.splice(+d.pl, 1); return schedule(); }
   if (d.cat) return catSheet(d.cat);
   if (d.rate) return rateSheet(d.rate);
